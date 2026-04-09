@@ -1,7 +1,17 @@
 import { createHash } from "node:crypto";
 
+const TEXT_RE = /"text":"((?:[^"\\]|\\.)*)"/g;
+
+export function extractText(output: string): string {
+  const parts: string[] = [];
+  for (const match of output.matchAll(TEXT_RE)) {
+    parts.push(match[1]);
+  }
+  return parts.length > 0 ? parts.join("\n") : output;
+}
+
 export function contentHash(text: string): string {
-  return createHash("md5").update(text).digest("hex");
+  return createHash("md5").update(extractText(text)).digest("hex");
 }
 
 export class LoopDetector {

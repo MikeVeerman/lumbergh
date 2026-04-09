@@ -9,28 +9,36 @@ function createBufferLogger() {
 }
 
 describe("ConsoleLogger", () => {
-  it("banner formats with === prefix", () => {
+  it("banner formats with box drawing", () => {
     const { logger, output } = createBufferLogger();
     logger.banner("test task");
-    expect(output()).toBe("=== lumbergh: test task ===\n");
+    expect(output()).toContain("lumbergh: test task");
+    expect(output()).toContain("╔");
+    expect(output()).toContain("╚");
   });
 
-  it("status formats with --- prefix", () => {
+  it("stage formats with line drawing", () => {
+    const { logger, output } = createBufferLogger();
+    logger.stage("Planning");
+    expect(output()).toContain("─── Planning");
+  });
+
+  it("status formats with indent", () => {
     const { logger, output } = createBufferLogger();
     logger.status("pulling latest");
-    expect(output()).toBe("--- pulling latest\n");
+    expect(output()).toBe("  pulling latest\n");
   });
 
-  it("error formats with --- ERROR: prefix", () => {
+  it("error formats with ERROR: prefix", () => {
     const { logger, output } = createBufferLogger();
     logger.error("not on main");
-    expect(output()).toBe("--- ERROR: not on main\n");
+    expect(output()).toBe("  ERROR: not on main\n");
   });
 
   it("turn formats with turn number", () => {
     const { logger, output } = createBufferLogger();
     logger.turn(3, "Verifying...");
-    expect(output()).toBe("--- [turn 3] Verifying...\n");
+    expect(output()).toBe("  [turn 3] Verifying...\n");
   });
 
   it("output writes raw text with trailing newline", () => {

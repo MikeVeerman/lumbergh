@@ -45,14 +45,26 @@ function createOrchestrator(
         : Promise.resolve(ok("preflight ok"));
     }
     if (path.includes("worker")) {
-      return mocks.worker
-        ? mocks.worker(args, opts)
-        : Promise.resolve(ok("worker output"));
+      // Solution check describe request — always return a matching description
+      const msg = args?.[1] ?? "";
+      if (msg.includes("Describe the solution")) {
+        return Promise.resolve(ok('{"type":"text","text":"src/app.ts: fixed the bug"}'));
+      }
+      if (mocks.worker) return mocks.worker(args, opts);
+      return Promise.resolve(ok("worker output"));
     }
     if (path.includes("verify")) {
       return mocks.verify
         ? mocks.verify(args, opts)
         : Promise.resolve(ok("DONE"));
+    }
+    if (path.includes("planner")) {
+      // Default: planner fails so we fall back to single-task mode
+      return Promise.resolve({ stdout: "", stderr: "", exitCode: 1, timedOut: false });
+    }
+    if (path.includes("git")) {
+      // Solution check: git diff --name-only returns fake app file
+      return Promise.resolve(ok("src/app.ts"));
     }
     throw new Error(`Unknown hook: ${path}`);
   };
@@ -263,8 +275,9 @@ describe("Orchestrator", () => {
 
     await o.run();
 
-    // All worker messages should contain the preamble
+    // All worker messages except the solution-check describe should contain the preamble
     for (const msg of workerMessages) {
+      if (msg.includes("Describe the solution")) continue;
       expect(msg).toContain("TEST PREAMBLE");
     }
   });

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { BUILT_IN_HOOKS_DIR } from "./paths.js";
 import { DEFAULT_PREAMBLE } from "./types.js";
 
-const HOOK_NAMES = ["preflight.sh", "worker.sh", "verify.sh"];
+const HOOK_NAMES = ["preflight.sh", "planner.sh", "worker.sh", "verify.sh"];
 
 const DEFAULT_CONFIG = {
   maxTurns: 20,

@@ -27,6 +27,7 @@ describe("Integration: Orchestrator with real fixture hooks", () => {
       loopThreshold: 3,
       hookResolver: fixtureResolver({
         preflight: "pass-preflight.sh",
+        planner: "fail-planner.sh",
         worker: "echo-worker.sh",
         verify: "done-verify.sh",
       }),
@@ -49,6 +50,7 @@ describe("Integration: Orchestrator with real fixture hooks", () => {
       loopThreshold: 3,
       hookResolver: fixtureResolver({
         preflight: "fail-preflight.sh",
+        planner: "fail-planner.sh",
         worker: "echo-worker.sh",
         verify: "done-verify.sh",
       }),
@@ -97,6 +99,7 @@ describe("Integration: Orchestrator with real fixture hooks", () => {
       loopThreshold: 3,
       hookResolver: fixtureResolver({
         preflight: "pass-preflight.sh",
+        planner: "fail-planner.sh",
         worker: "counter-worker.sh",
         verify: "done-verify.sh",
       }),
@@ -118,6 +121,7 @@ describe("Integration: Orchestrator with real fixture hooks", () => {
       loopThreshold: 3,
       hookResolver: fixtureResolver({
         preflight: "pass-preflight.sh",
+        planner: "fail-planner.sh",
         worker: "echo-worker.sh",
         verify: "bad-format-verify.sh",
       }),
@@ -140,6 +144,7 @@ describe("Integration: Orchestrator with real fixture hooks", () => {
       loopThreshold: 3,
       hookResolver: fixtureResolver({
         preflight: "pass-preflight.sh",
+        planner: "fail-planner.sh",
         worker: "looping-worker.sh",
         verify: "followup-verify.sh",
       }),
@@ -188,6 +193,7 @@ describe("Integration: Orchestrator with real fixture hooks", () => {
       loopThreshold: 3,
       hookResolver: fixtureResolver({
         preflight: "pass-preflight.sh",
+        planner: "fail-planner.sh",
         worker: "echo-worker.sh",
         verify: "done-verify.sh",
       }),
