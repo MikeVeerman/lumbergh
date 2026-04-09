@@ -149,6 +149,7 @@ Options:
   --max-turns <n>        Maximum turns (default: 20)
   --loop-threshold <n>   Consecutive identical outputs before redirect (default: 3)
   --preamble <text>      Override the default preamble
+  --version              Show version
   --help                 Show this help
 ```
 
@@ -230,7 +231,7 @@ The orchestrator receives `hookResolver` and `hookRunner` as injected dependenci
 
 ```bash
 npm install
-npm test              # Run all 85 tests
+npm test              # Run all 99 tests
 npm run test:watch    # Watch mode
 npm run build         # Compile TypeScript to dist/
 ```
