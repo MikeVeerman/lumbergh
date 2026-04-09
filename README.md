@@ -32,7 +32,7 @@ Local models like Gemma 4 26B are *frustratingly close* to being useful coding a
 1. **They need constant handholding.** They narrate what they're about to do, then stop and wait for permission.
 2. **They get stuck in loops.** Same action, same output, over and over.
 
-Lumbergh is an outer agent that wraps [opencode](https://github.com/opencode-ai/opencode) and manages these quirks automatically. It's a micromanager — and that's the point.
+Lumbergh is an outer agent that wraps your local coding CLI and manages these quirks automatically. It's a micromanager -- and that's the point.
 
 ## How It Works
 
@@ -48,7 +48,7 @@ Lumbergh runs your local coding agent through a loop:
                              v
                     +------------------+
               +---->|   Worker (LLM)   |
-              |     |  via opencode    |
+              |     |  via hook script |
               |     +--------+---------+
               |              |
               |              v
@@ -70,9 +70,11 @@ Lumbergh runs your local coding agent through a loop:
               +--------------+
 ```
 
+Each stage except loop detection is a **shell script hook** that you can swap out for your own workflow.
+
 ### Pre-flight
 
-Before any LLM inference happens, Lumbergh checks:
+Before any LLM inference happens, the default `preflight.sh` hook checks:
 
 - **On main?** Fails if you're on a feature branch.
 - **Clean tree?** Fails if there are uncommitted changes.
@@ -84,11 +86,11 @@ These checks are instant and save minutes of wasted inference when something is 
 
 ### Worker
 
-The worker is opencode running your local model. Lumbergh sends it a task with a short preamble:
+The default `worker.sh` hook invokes [opencode](https://github.com/opencode-ai/opencode) with your local model. Lumbergh sends it a task with a short preamble:
 
 ```
 RULES: Act immediately, no confirmation needed. Do not run ls on large dirs.
-Do not summarize or ask how to help. Tests already pass — only rerun after
+Do not summarize or ask how to help. Tests already pass -- only rerun after
 your changes. Finish by: 1) create feature branch, 2) commit, 3) push,
 4) create PR referencing the issue. Do NOT close the issue.
 
@@ -99,20 +101,106 @@ Session IDs are tracked so followup turns continue the same conversation.
 
 ### Loop Detection
 
-After each worker turn, Lumbergh hashes the output and compares it to the last N outputs. If 3 consecutive outputs are identical, it interrupts the worker and forces a different approach.
+After each worker turn, Lumbergh hashes the output (MD5) and compares it to the last N outputs. If 3 consecutive outputs are identical, it interrupts the worker and forces a different approach.
 
 ### Verifier
 
-This is the key insight: **don't use an LLM to verify LLM work.** We tried it. The verifier LLM went off-script every time — instead of outputting "DONE" or "FOLLOWUP", it started writing code, explaining database migrations, or continuing the worker's train of thought.
+This is the key insight: **don't use an LLM to verify LLM work.**
 
-Instead, Lumbergh uses concrete git/GitHub checks:
+The default `verify.sh` hook uses concrete git/GitHub checks:
 
 1. **On a feature branch?** `git branch --show-current`
 2. **Changes committed?** `git status --porcelain -uno`
 3. **New commits?** `git rev-list --count main..HEAD`
 4. **PR created?** `gh pr list --head <branch>`
 
-Each missing step becomes a specific followup instruction sent back to the worker. The verifier is instant, deterministic, and never hallucinates.
+Each missing step becomes a specific followup instruction sent back to the worker. The verifier is instant, deterministic, and never hallucinates. It must output exactly `DONE` or `FOLLOWUP:<instruction>` -- Lumbergh validates the format.
+
+## Usage
+
+```bash
+# Development
+npx tsx src/index.ts ~/projects/myapp "Solve Github issue 42"
+
+# After build
+npm run build
+node dist/index.js ~/projects/myapp "Solve Github issue 42"
+```
+
+### CLI Options
+
+```
+lumbergh <dir> <prompt> [options]
+
+Positional:
+  dir                    Path to the target project
+  prompt                 Task description (e.g., "Solve Github issue 42")
+
+Options:
+  --max-turns <n>        Maximum turns (default: 20)
+  --loop-threshold <n>   Consecutive identical outputs before redirect (default: 3)
+  --preamble <text>      Override the default preamble
+  --hooks-dir <path>     Explicit hooks directory
+  --help                 Show help
+```
+
+### Requirements
+
+- Node.js 18.3+
+- [opencode](https://github.com/opencode-ai/opencode) installed and configured (for default worker hook)
+- [Ollama](https://ollama.ai) running with a model (tested with gemma4:26b-16k)
+- `gh` CLI authenticated (for default verify/preflight hooks)
+- `npm test` working in your target project (for default preflight hook)
+
+## Custom Hooks
+
+Lumbergh looks for hooks in this order:
+
+1. **Explicit `--hooks-dir`** (if provided via CLI)
+2. **`.lumbergh/hooks/`** in the target project directory
+3. **Built-in defaults** shipped with Lumbergh
+
+To customize, create a `.lumbergh/hooks/` directory in your project and add any of these scripts:
+
+| Hook | Arguments | Environment | Expected Output |
+|------|-----------|-------------|-----------------|
+| `preflight.sh` | `$1` = project dir, `$2` = prompt | -- | Exit 0 to pass, non-zero to fail |
+| `worker.sh` | `$1` = project dir, `$2` = message | `LUMBERGH_SESSION_ID` | LLM response to stdout |
+| `verify.sh` | `$1` = project dir | `LUMBERGH_INITIAL_BRANCH` | `DONE` or `FOLLOWUP:<instruction>` |
+
+You only need to override the hooks you want to change. For example, to use a different LLM runner like `aider` or `claude-code`, just replace `worker.sh`. To adapt for GitLab instead of GitHub, replace `verify.sh` and `preflight.sh`.
+
+## Architecture
+
+```
+src/
+  index.ts              CLI entry point (thin wiring)
+  cli.ts                Argument parsing with defaults + validation
+  orchestrator.ts       Main turn loop with dependency injection
+  hook-resolver.ts      3-tier hook resolution (explicit > project > built-in)
+  hook-runner.ts        Safe shell execution (execFile) + verdict validation
+  loop-detector.ts      MD5 hashing + consecutive-match detection
+  logger.ts             Structured output with configurable stream
+  types.ts              Shared interfaces
+
+hooks/
+  preflight.sh          Default: git checks, existing PRs, npm test
+  worker.sh             Default: opencode invocation with session support
+  verify.sh             Default: git/gh state checks
+```
+
+Zero runtime dependencies -- only Node built-ins (`node:child_process`, `node:crypto`, `node:fs`, `node:path`).
+
+The orchestrator receives `hookResolver` and `hookRunner` as injected dependencies, making it fully testable without real hooks or shell execution.
+
+## Development
+
+```bash
+npm install
+npm test              # Run all 70 tests
+npm run test:watch    # Watch mode
+npm run build         # Compile TypeScript to dist/
+```
 
 ## Results
 
@@ -124,7 +212,7 @@ Tested on a Mac Mini M4 with 24GB, running Gemma 4 26B (16K context) via Ollama 
 | #29 | N+1 Query in PlanService | 4 | PR created. Correct eager loading fix. |
 | #30 | IDOR/Auth risk in PlanService | 2 | PR created. Right direction, incomplete (auth check is opt-in). |
 
-Issue #19 and #29 were fully autonomous — zero human intervention from "Solve Github issue X" to an open PR. Issue #30 produced a PR that needed human review feedback, which is expected for a security fix from a 26B model.
+Issue #19 and #29 were fully autonomous -- zero human intervention from "Solve Github issue X" to an open PR. Issue #30 produced a PR that needed human review feedback, which is expected for a security fix from a 26B model.
 
 ## Findings
 
@@ -150,47 +238,14 @@ Small models are sensitive to instruction phrasing. Key discoveries:
 - **"Act immediately"** reduces the "shall I proceed?" loop significantly
 - **"Tests already pass"** prevents the agent from re-running tests obsessively
 - **"Do not run ls on large dirs"** prevents `node_modules` from nuking the context window
-- Shorter preambles work better than longer ones — the model has limited attention
+- Shorter preambles work better than longer ones -- the model has limited attention
 
 ### 4. Session continuation is critical
 
-Without `--session`, each followup turn starts fresh. The model has no memory of what files it read or what changes it made. It responds with "I understand. Please provide the task." — useless. With session continuation, it picks up right where it left off.
-
-### 5. Argument ordering matters
-
-`opencode run "message" --format json` treats `--format json` as part of the message. `opencode run --format json "message"` treats it as a flag. This bug cost hours of debugging — the agent appeared to work but was actually receiving its own flags as prompt text.
-
-### 6. The model will do anything except git commit
-
-Gemma 4 will happily read issues, create branches, edit files, and run tests. But asking it to `git add && git commit` requires multiple nudge cycles. The followup instruction needs to be specific: "Stage and commit your changes using git. Then push the branch to GitHub."
-
-### 7. Picking up mid-task is a feature
-
-If a previous run created a branch and made edits but crashed before the PR, Lumbergh picks up where it left off. The verifier just checks what's missing and nudges from there.
-
-## Usage
-
-```bash
-./lumbergh.sh ~/projects/myapp "Solve Github issue 42"
-```
-
-Requirements:
-- [opencode](https://github.com/opencode-ai/opencode) installed and configured
-- [Ollama](https://ollama.ai) running with a model (tested with gemma4:26b-16k)
-- `gh` CLI authenticated
-- `npm test` working in your project
-
-## What's Next
-
-The bash prototype works. A TypeScript rewrite is planned to support:
-
-- Configurable test commands
-- Multiple verification strategies
-- Better output parsing and progress reporting
-- Support for other agentic CLIs beyond opencode
+Without `--session`, each followup turn starts fresh. The model has no memory of what files it read or what changes it made. It responds with "I understand. Please provide the task." -- useless. With session continuation, it picks up right where it left off.
 
 ## The Name
 
 > *"Yeah, if you could just go ahead and make sure you put the new cover sheet on your TPS reports, that'd be great."*
 
-Bill Lumbergh from Office Space is the ultimate micromanager. This tool does the same thing to your local LLM — hovering over its shoulder, checking its work, and nudging it forward when it zones out. The LLM does the coding. Lumbergh makes sure it actually finishes.
+Bill Lumbergh from Office Space is the ultimate micromanager. This tool does the same thing to your local LLM -- hovering over its shoulder, checking its work, and nudging it forward when it zones out. The LLM does the coding. Lumbergh makes sure it actually finishes.
