@@ -287,6 +287,82 @@ describe("Orchestrator", () => {
     expect(verifyEnv?.LUMBERGH_INITIAL_BRANCH).toBe("main");
   });
 
+  it("empty sessionID string is not propagated", async () => {
+    let workerCallCount = 0;
+    const receivedEnvs: Array<Record<string, string> | undefined> = [];
+
+    const o = createOrchestrator({
+      worker: async (_args, opts) => {
+        workerCallCount++;
+        receivedEnvs.push(opts?.env);
+        if (workerCallCount === 1) {
+          return ok('{"sessionID":"","output":"stuff"}');
+        }
+        return ok("followup output");
+      },
+      verify: async () => {
+        if (workerCallCount < 2) return ok("FOLLOWUP:do more");
+        return ok("DONE");
+      },
+    });
+
+    await o.run();
+
+    expect(receivedEnvs[0]).toEqual({});
+    expect(receivedEnvs[1]).toEqual({});
+  });
+
+  it("no sessionID in output leaves env empty", async () => {
+    let workerCallCount = 0;
+    const receivedEnvs: Array<Record<string, string> | undefined> = [];
+
+    const o = createOrchestrator({
+      worker: async (_args, opts) => {
+        workerCallCount++;
+        receivedEnvs.push(opts?.env);
+        return ok("just plain text output");
+      },
+      verify: async () => {
+        if (workerCallCount < 2) return ok("FOLLOWUP:do more");
+        return ok("DONE");
+      },
+    });
+
+    await o.run();
+
+    expect(receivedEnvs[0]).toEqual({});
+    expect(receivedEnvs[1]).toEqual({});
+  });
+
+  it("sessionID persists across multiple followup turns", async () => {
+    let workerCallCount = 0;
+    const receivedEnvs: Array<Record<string, string> | undefined> = [];
+
+    const o = createOrchestrator({
+      worker: async (_args, opts) => {
+        workerCallCount++;
+        receivedEnvs.push(opts?.env);
+        if (workerCallCount === 1) {
+          return ok('{"sessionID":"persist-123"}');
+        }
+        return ok("plain output");
+      },
+      verify: async () => {
+        if (workerCallCount < 4) return ok("FOLLOWUP:do more");
+        return ok("DONE");
+      },
+    });
+
+    await o.run();
+
+    // First call has no session ID
+    expect(receivedEnvs[0]).toEqual({});
+    // Turns 2, 3, and 4 all receive the persisted session ID
+    expect(receivedEnvs[1]).toEqual({ LUMBERGH_SESSION_ID: "persist-123" });
+    expect(receivedEnvs[2]).toEqual({ LUMBERGH_SESSION_ID: "persist-123" });
+    expect(receivedEnvs[3]).toEqual({ LUMBERGH_SESSION_ID: "persist-123" });
+  });
+
   it("preflight receives project dir and prompt", async () => {
     let preflightCalled = false;
     let runnerArgs: string[] = [];
