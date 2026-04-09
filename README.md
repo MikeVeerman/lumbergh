@@ -116,6 +116,12 @@ The default `verify.sh` hook uses concrete git/GitHub checks:
 
 Each missing step becomes a specific followup instruction sent back to the worker. The verifier is instant, deterministic, and never hallucinates. It must output exactly `DONE` or `FOLLOWUP:<instruction>` -- Lumbergh validates the format.
 
+## Installation
+
+```bash
+npm install -g lumbergh
+```
+
 ## Usage
 
 Run Lumbergh from your project directory:
