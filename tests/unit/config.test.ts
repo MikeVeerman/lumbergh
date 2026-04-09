@@ -60,6 +60,43 @@ describe("loadConfig", () => {
     writeFileSync(join(dir, "config.json"), "not json {{{");
     expect(() => loadConfig(tmpDir)).toThrow();
   });
+
+  it("ignores zero maxTurns", () => {
+    const dir = join(tmpDir, ".lumbergh");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ maxTurns: 0 }));
+    expect(loadConfig(tmpDir)).toEqual({});
+  });
+
+  it("ignores negative loopThreshold", () => {
+    const dir = join(tmpDir, ".lumbergh");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({ loopThreshold: -1 }),
+    );
+    expect(loadConfig(tmpDir)).toEqual({});
+  });
+
+  it("ignores float maxTurns", () => {
+    const dir = join(tmpDir, ".lumbergh");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({ maxTurns: 2.5 }),
+    );
+    expect(loadConfig(tmpDir)).toEqual({});
+  });
+
+  it("accepts large positive integers", () => {
+    const dir = join(tmpDir, ".lumbergh");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({ maxTurns: 1000 }),
+    );
+    expect(loadConfig(tmpDir)).toEqual({ maxTurns: 1000 });
+  });
 });
 
 describe("mergeConfig", () => {
