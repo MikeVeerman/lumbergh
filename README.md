@@ -118,31 +118,57 @@ Each missing step becomes a specific followup instruction sent back to the worke
 
 ## Usage
 
+Run Lumbergh from your project directory:
+
 ```bash
-# Development
-npx tsx src/index.ts ~/projects/myapp "Solve Github issue 42"
+cd ~/projects/myapp
 
-# After build
-npm run build
-node dist/index.js ~/projects/myapp "Solve Github issue 42"
+# First run auto-creates .lumbergh/ with config and hooks
+lumbergh "Solve Github issue 42"
+
+# Or initialize first to customize hooks before running
+lumbergh init
+# edit .lumbergh/hooks/worker.sh to use aider instead of opencode
+lumbergh "Solve Github issue 42"
+
+# One-off overrides via CLI flags
+lumbergh "Fix bug" --max-turns 5
 ```
 
-### CLI Options
+### CLI
 
 ```
-lumbergh <dir> <prompt> [options]
+lumbergh <prompt> [options]
+lumbergh init
 
-Positional:
-  dir                    Path to the target project
-  prompt                 Task description (e.g., "Solve Github issue 42")
+Commands:
+  init                   Initialize .lumbergh/ in the current directory
+  <prompt>               Task description (e.g., "Solve Github issue 42")
 
 Options:
   --max-turns <n>        Maximum turns (default: 20)
   --loop-threshold <n>   Consecutive identical outputs before redirect (default: 3)
   --preamble <text>      Override the default preamble
-  --hooks-dir <path>     Explicit hooks directory
-  --help                 Show help
+  --help                 Show this help
 ```
+
+### Per-Project Config
+
+Each project gets a `.lumbergh/` directory (auto-created on first run or via `lumbergh init`):
+
+```
+myapp/
+  .lumbergh/
+    config.json           # maxTurns, loopThreshold, preamble
+    hooks/
+      preflight.sh        # Pre-run checks
+      worker.sh           # LLM invocation
+      verify.sh           # Completion checks
+```
+
+**Config precedence**: CLI flags > `.lumbergh/config.json` > hardcoded defaults.
+
+Running `lumbergh init` on an already-initialized project prints "Already initialized" and does nothing.
 
 ### Requirements
 
@@ -156,11 +182,10 @@ Options:
 
 Lumbergh looks for hooks in this order:
 
-1. **Explicit `--hooks-dir`** (if provided via CLI)
-2. **`.lumbergh/hooks/`** in the target project directory
-3. **Built-in defaults** shipped with Lumbergh
+1. **`.lumbergh/hooks/`** in the current project directory
+2. **Built-in defaults** shipped with Lumbergh (fallback if a hook file is deleted)
 
-To customize, create a `.lumbergh/hooks/` directory in your project and add any of these scripts:
+After `lumbergh init`, all hooks are copied to `.lumbergh/hooks/` for you to edit:
 
 | Hook | Arguments | Environment | Expected Output |
 |------|-----------|-------------|-----------------|
@@ -175,9 +200,11 @@ You only need to override the hooks you want to change. For example, to use a di
 ```
 src/
   index.ts              CLI entry point (thin wiring)
-  cli.ts                Argument parsing with defaults + validation
+  cli.ts                Argument parsing (init command + run with flags)
+  config.ts             Per-project config loading + merge with precedence
+  init.ts               Scaffold .lumbergh/ directory
   orchestrator.ts       Main turn loop with dependency injection
-  hook-resolver.ts      3-tier hook resolution (explicit > project > built-in)
+  hook-resolver.ts      2-tier hook resolution (project > built-in)
   hook-runner.ts        Safe shell execution (execFile) + verdict validation
   loop-detector.ts      MD5 hashing + consecutive-match detection
   logger.ts             Structured output with configurable stream
@@ -197,7 +224,7 @@ The orchestrator receives `hookResolver` and `hookRunner` as injected dependenci
 
 ```bash
 npm install
-npm test              # Run all 70 tests
+npm test              # Run all 85 tests
 npm run test:watch    # Watch mode
 npm run build         # Compile TypeScript to dist/
 ```

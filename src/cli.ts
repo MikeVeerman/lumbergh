@@ -1,32 +1,28 @@
 import { parseArgs } from "node:util";
-import { existsSync, statSync } from "node:fs";
-import { resolve } from "node:path";
-import type { CliOptions } from "./types.js";
-import { DEFAULT_PREAMBLE } from "./types.js";
+import type { CliResult } from "./types.js";
 
 export function printUsage(): string {
-  return `Usage: lumbergh <dir> <prompt> [options]
+  return `Usage: lumbergh <prompt> [options]
+       lumbergh init
 
-Positional:
-  dir                    Path to the target project
-  prompt                 Task description (e.g., "Solve Github issue 42")
+Commands:
+  init                   Initialize .lumbergh/ in the current directory
+  <prompt>               Task description (e.g., "Solve Github issue 42")
 
 Options:
   --max-turns <n>        Maximum turns (default: 20)
   --loop-threshold <n>   Consecutive identical outputs before redirect (default: 3)
   --preamble <text>      Override the default preamble
-  --hooks-dir <path>     Explicit hooks directory
   --help                 Show this help`;
 }
 
-export function parseCliArgs(argv: string[]): CliOptions {
+export function parseCliArgs(argv: string[]): CliResult {
   const { values, positionals } = parseArgs({
     args: argv,
     options: {
       "max-turns": { type: "string" },
       "loop-threshold": { type: "string" },
       preamble: { type: "string" },
-      "hooks-dir": { type: "string" },
       help: { type: "boolean" },
     },
     allowPositionals: true,
@@ -37,46 +33,42 @@ export function parseCliArgs(argv: string[]): CliOptions {
     throw new Error(printUsage());
   }
 
-  if (positionals.length < 2) {
+  if (positionals.length === 0) {
     throw new Error(
-      `Missing required arguments. Expected: lumbergh <dir> <prompt>\n\n${printUsage()}`,
+      `Missing required arguments.\n\n${printUsage()}`,
     );
   }
 
-  const dir = resolve(positionals[0]);
-  const prompt = positionals[1];
+  if (positionals[0] === "init") {
+    return { command: "init" };
+  }
+
+  const prompt = positionals[0];
 
   if (!prompt.trim()) {
     throw new Error("Prompt cannot be empty.");
   }
 
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-    throw new Error(`Directory does not exist: ${dir}`);
-  }
-
-  const maxTurns = parsePositiveInt(values["max-turns"], "max-turns", 20);
+  const maxTurns = parsePositiveInt(values["max-turns"], "max-turns");
   const loopThreshold = parsePositiveInt(
     values["loop-threshold"],
     "loop-threshold",
-    3,
   );
 
   return {
-    dir,
+    command: "run",
     prompt,
     maxTurns,
     loopThreshold,
-    preamble: values.preamble ?? DEFAULT_PREAMBLE,
-    hooksDir: values["hooks-dir"],
+    preamble: values.preamble,
   };
 }
 
 function parsePositiveInt(
   value: string | undefined,
   name: string,
-  defaultValue: number,
-): number {
-  if (value === undefined) return defaultValue;
+): number | undefined {
+  if (value === undefined) return undefined;
   const n = Number(value);
   if (!Number.isInteger(n) || n <= 0) {
     throw new Error(`--${name} must be a positive integer, got: ${value}`);

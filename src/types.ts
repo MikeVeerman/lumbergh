@@ -8,13 +8,14 @@ export type Verdict =
   | { status: "done" }
   | { status: "followup"; instruction: string };
 
-export interface CliOptions {
-  dir: string;
-  prompt: string;
-  maxTurns: number;
-  loopThreshold: number;
-  preamble: string;
-  hooksDir?: string;
+export type CliResult =
+  | { command: "init" }
+  | { command: "run"; prompt: string; maxTurns?: number; loopThreshold?: number; preamble?: string };
+
+export interface ProjectConfig {
+  maxTurns?: number;
+  loopThreshold?: number;
+  preamble?: string;
 }
 
 export type HookName = "preflight" | "worker" | "verify";
