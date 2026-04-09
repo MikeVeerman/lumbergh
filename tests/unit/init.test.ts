@@ -6,6 +6,7 @@ import {
   existsSync,
   readFileSync,
   accessSync,
+  chmodSync,
   constants,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -69,6 +70,31 @@ describe("initProject", () => {
     initProject(tmpDir);
     // hooks dir should NOT exist since we didn't create it
     expect(existsSync(join(tmpDir, ".lumbergh", "hooks"))).toBe(false);
+  });
+
+  it("copied hooks match built-in hooks content", () => {
+    initProject(tmpDir);
+    const builtInHooksDir = join(import.meta.dirname, "../..", "hooks");
+    const copiedHooksDir = join(tmpDir, ".lumbergh", "hooks");
+    for (const name of ["preflight.sh", "worker.sh", "verify.sh"]) {
+      const original = readFileSync(join(builtInHooksDir, name), "utf-8");
+      const copied = readFileSync(join(copiedHooksDir, name), "utf-8");
+      expect(copied).toBe(original);
+    }
+  });
+
+  it("throws when parent directory is not writable", () => {
+    const isRoot = process.getuid?.() === 0;
+    if (isRoot) {
+      return;
+    }
+    const nonWritableDir = join(tmpDir, "readonly");
+    mkdirSync(nonWritableDir, { mode: 0o444 });
+    try {
+      expect(() => initProject(join(nonWritableDir, "project"))).toThrow();
+    } finally {
+      chmodSync(nonWritableDir, 0o755);
+    }
   });
 });
 
