@@ -3,6 +3,10 @@ import { join } from "node:path";
 import type { CliResult, ProjectConfig } from "./types.js";
 import { DEFAULT_PREAMBLE } from "./types.js";
 
+function isPositiveInt(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
 export function loadConfig(projectDir: string): ProjectConfig {
   const configPath = join(projectDir, ".lumbergh", "config.json");
   if (!existsSync(configPath)) return {};
@@ -11,8 +15,8 @@ export function loadConfig(projectDir: string): ProjectConfig {
   const parsed = JSON.parse(raw);
 
   const config: ProjectConfig = {};
-  if (typeof parsed.maxTurns === "number") config.maxTurns = parsed.maxTurns;
-  if (typeof parsed.loopThreshold === "number") config.loopThreshold = parsed.loopThreshold;
+  if (isPositiveInt(parsed.maxTurns)) config.maxTurns = parsed.maxTurns;
+  if (isPositiveInt(parsed.loopThreshold)) config.loopThreshold = parsed.loopThreshold;
   if (typeof parsed.preamble === "string") config.preamble = parsed.preamble;
 
   return config;
