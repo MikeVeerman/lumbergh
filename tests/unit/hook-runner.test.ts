@@ -9,6 +9,7 @@ describe("runHook", () => {
     const result = await runHook(join(FIXTURES, "pass-preflight.sh"), []);
     expect(result.stdout.trim()).toBe("Preflight passed");
     expect(result.exitCode).toBe(0);
+    expect(result.timedOut).toBe(false);
   });
 
   it("captures stderr separately", async () => {
@@ -35,6 +36,20 @@ describe("runHook", () => {
       env: { LUMBERGH_SESSION_ID: "abc123" },
     });
     expect(result.stdout.trim()).toBe("SESSION=abc123");
+  });
+
+  it("returns exitCode 1 for non-existent hook path", async () => {
+    const result = await runHook("/nonexistent/path.sh", []);
+    expect(result.exitCode).toBe(1);
+    expect(result.timedOut).toBe(false);
+  });
+
+  it("detects timeout via timedOut flag", async () => {
+    const result = await runHook(join(FIXTURES, "slow-hook.sh"), [], {
+      timeout: 100,
+    });
+    expect(result.timedOut).toBe(true);
+    expect(result.exitCode).not.toBe(0);
   });
 });
 

@@ -9,25 +9,34 @@ export function runHook(
   options?: HookRunnerOptions,
 ): Promise<HookResult> {
   return new Promise((resolve) => {
-    execFile(
-      hookPath,
-      args,
-      {
-        cwd: options?.cwd,
-        env: { ...process.env, ...options?.env },
-        timeout: options?.timeout,
-        maxBuffer: MAX_BUFFER,
-      },
-      (error, stdout, stderr) => {
-        const exitCode =
-          error && "code" in error && typeof error.code === "number"
-            ? error.code
-            : error
-              ? 1
-              : 0;
-        resolve({ stdout, stderr, exitCode });
-      },
-    );
+    try {
+      execFile(
+        hookPath,
+        args,
+        {
+          cwd: options?.cwd,
+          env: { ...process.env, ...options?.env },
+          timeout: options?.timeout,
+          maxBuffer: MAX_BUFFER,
+        },
+        (error, stdout, stderr) => {
+          const timedOut =
+            error !== null &&
+            "killed" in error &&
+            error.killed === true;
+          const exitCode =
+            error && "code" in error && typeof error.code === "number"
+              ? error.code
+              : error
+                ? 1
+                : 0;
+          resolve({ stdout, stderr, exitCode, timedOut });
+        },
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      resolve({ stdout: "", stderr: message, exitCode: 1, timedOut: false });
+    }
   });
 }
 

@@ -13,11 +13,11 @@ function nullLogger() {
 }
 
 function ok(stdout: string): HookResult {
-  return { stdout, stderr: "", exitCode: 0 };
+  return { stdout, stderr: "", exitCode: 0, timedOut: false };
 }
 
 function fail(stdout: string, stderr = ""): HookResult {
-  return { stdout, stderr, exitCode: 1 };
+  return { stdout, stderr, exitCode: 1, timedOut: false };
 }
 
 type RunnerFn = (
