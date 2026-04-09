@@ -2,6 +2,7 @@ export interface HookResult {
   stdout: string;
   stderr: string;
   exitCode: number;
+  timedOut: boolean;
 }
 
 export type Verdict =
