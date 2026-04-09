@@ -68,7 +68,7 @@ describe("parseCliArgs", () => {
   });
 
   it("--version throws with version string", () => {
-    expect(() => parseCliArgs(["--version"])).toThrow(/^\d+\.\d+\.\d+$/);
+    expect(() => parseCliArgs(["--version"])).toThrow(/^\d+\.\d+\.\d+/);
   });
 
   it("returns undefined for unset optional flags", () => {
@@ -93,10 +93,10 @@ describe("printUsage", () => {
 
 describe("getVersion", () => {
   it("returns a semver version string from package.json", () => {
-    expect(getVersion()).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(getVersion()).toMatch(/^\d+\.\d+\.\d+/);
   });
 
-  it("returns 0.1.0", () => {
-    expect(getVersion()).toBe("0.1.0");
+  it("returns 0.1.1-alpha", () => {
+    expect(getVersion()).toBe("0.1.1-alpha");
   });
 });

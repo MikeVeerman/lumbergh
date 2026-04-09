@@ -19,7 +19,7 @@ export interface ProjectConfig {
   preamble?: string;
 }
 
-export type HookName = "preflight" | "worker" | "verify";
+export type HookName = "preflight" | "planner" | "worker" | "verify";
 
 export interface HookRunnerOptions {
   cwd?: string;
@@ -51,6 +51,7 @@ export interface OrchestratorResult {
 
 export interface Logger {
   banner(text: string): void;
+  stage(text: string): void;
   status(text: string): void;
   error(text: string): void;
   turn(n: number, text: string): void;
