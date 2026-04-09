@@ -6,12 +6,20 @@
   "bin": {
     "lumbergh": "./dist/index.js"
   },
+  "files": [
+    "dist",
+    "hooks"
+  ],
+  "engines": {
+    "node": ">=18.3.0"
+  },
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
     "test:watch": "vitest",
     "dev": "tsx src/index.ts",
-    "prepare": "find hooks -name '*.sh' -exec chmod +x {} + 2>/dev/null || true"
+    "prepare": "find hooks -name '*.sh' -exec chmod +x {} + 2>/dev/null || true",
+    "prepublishOnly": "npm run build"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
