@@ -13,6 +13,7 @@
     "dev": "tsx src/index.ts",
     "prepare": "find hooks -name '*.sh' -exec chmod +x {} + 2>/dev/null || true"
   },
+  "license": "MIT",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "tsx": "^4.19.0",
