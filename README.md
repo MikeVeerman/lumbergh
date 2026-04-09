@@ -180,12 +180,18 @@ Running `lumbergh init` on an already-initialized project prints "Already initia
 
 ## Custom Hooks
 
+### Why shell scripts?
+
+Hooks are the boundary between the agentic worker (your LLM doing the creative coding) and deterministic micromanagement (Lumbergh enforcing the workflow). That boundary is intentionally made of bash scripts because bash is the lingua franca of coding agents -- every LLM-based coding tool can read, write, and modify shell scripts fluently. If your project uses `pytest` instead of `npm test`, or deploys to GitLab instead of GitHub, you can ask your coding agent to update the hooks for you. The scripts are short, self-contained, and live in your repo at `.lumbergh/hooks/` -- a natural target for agentic modification.
+
+### Hook resolution
+
 Lumbergh looks for hooks in this order:
 
 1. **`.lumbergh/hooks/`** in the current project directory
 2. **Built-in defaults** shipped with Lumbergh (fallback if a hook file is deleted)
 
-After `lumbergh init`, all hooks are copied to `.lumbergh/hooks/` for you to edit:
+After `lumbergh init`, all hooks are copied to `.lumbergh/hooks/` for you to edit (or have your agent edit):
 
 | Hook | Arguments | Environment | Expected Output |
 |------|-----------|-------------|-----------------|
@@ -271,8 +277,3 @@ Small models are sensitive to instruction phrasing. Key discoveries:
 
 Without `--session`, each followup turn starts fresh. The model has no memory of what files it read or what changes it made. It responds with "I understand. Please provide the task." -- useless. With session continuation, it picks up right where it left off.
 
-## The Name
-
-> *"Yeah, if you could just go ahead and make sure you put the new cover sheet on your TPS reports, that'd be great."*
-
-Bill Lumbergh from Office Space is the ultimate micromanager. This tool does the same thing to your local LLM -- hovering over its shoulder, checking its work, and nudging it forward when it zones out. The LLM does the coding. Lumbergh makes sure it actually finishes.
