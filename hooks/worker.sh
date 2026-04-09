@@ -15,4 +15,4 @@ fi
 
 args+=("$MSG")
 
-opencode "${args[@]}" 2>&1
+opencode "${args[@]}" </dev/null 2>&1
